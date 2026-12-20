@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Clean banks.json and hints
         run: |
-          git show 6918420:banks.json > banks.json; python3 - <<'PY'
+          curl -sL https://raw.githubusercontent.com/otst2009/OmarQudratData/6918420/banks.json -o banks.json; python3 - <<'PY'
           import json,re,collections,datetime
           d=json.load(open('banks.json',encoding='utf-8'))
           qs=d.get('questions',[])
