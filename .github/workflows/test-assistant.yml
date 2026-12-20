@@ -10,29 +10,30 @@ jobs:
       - name: Try free models
         run: |
           python3 - <<'PY'
-          import json,urllib.request,urllib.error
+          import json,urllib.request
           q='إذا كان س+ص=12 وس×ص=35 فما س²+ص²؟ أجب باختصار مع شرح قصير'
-          cands=[
-           ('llm7','https://api.llm7.io/v1/chat/completions','default'),
-           ('llm7','https://api.llm7.io/v1/chat/completions','gpt-4o-mini-2024-07-18'),
-           ('llm7','https://api.llm7.io/v1/chat/completions','gpt-oss:20b'),
-           ('pollinations','https://text.pollinations.ai/openai','openai'),
-           ('pollinations','https://text.pollinations.ai/openai','gpt-oss-20b'),
-           ('pollinations','https://text.pollinations.ai/openai','ovh-reasoning'),
-           ('hf','https://router.huggingface.co/v1/chat/completions','Qwen/Qwen2.5-7B-Instruct'),
-           ('deepinfra','https://api.deepinfra.com/v1/openai/chat/completions','meta-llama/Meta-Llama-3.1-8B-Instruct'),
-           ('openrouter','https://openrouter.ai/api/v1/chat/completions','deepseek/deepseek-r1:free'),
-          ]
-          for name,url,model in cands:
-            data=json.dumps({'model':model,'messages':[{'role':'user','content':q}]}).encode()
-            req=urllib.request.Request(url,data=data,headers={'Content-Type':'application/json','Authorization':'Bearer unused'})
+          def post(name,url,payload,headers=None):
+            h={'Content-Type':'application/json','User-Agent':'Mozilla/5.0'}
+            if headers: h.update(headers)
+            req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers=h)
             try:
-              with urllib.request.urlopen(req,timeout=60) as r:
-                body=r.read().decode('utf-8','replace')
-                print('RESULT',name,model,r.status,body[:800])
+              with urllib.request.urlopen(req,timeout=60) as r: print('RESULT',name,r.status,r.read().decode('utf-8','replace')[:900])
             except Exception as e:
-              body=''
-              try: body=e.read().decode('utf-8','replace')[:500]
+              b=''
+              try: b=e.read().decode('utf-8','replace')[:600]
               except Exception: pass
-              print('RESULT',name,model,'ERR',e,body)
+              print('RESULT',name,'ERR',e,b)
+          for m in ['default','gpt-oss:20b','llama-3.1-8b','deepseek-r1']:
+            post('llm7-noauth-'+m,'https://api.llm7.io/v1/chat/completions',{'model':m,'messages':[{'role':'user','content':q}]})
+          post('airforce','https://api.airforce/v1/chat/completions',{'model':'gpt-4o-mini','messages':[{'role':'user','content':q}]})
+          post('airforce-llama','https://api.airforce/v1/chat/completions',{'model':'llama-3.1-8b','messages':[{'role':'user','content':q}]})
+          # DuckDuckGo AI chat anonymous token flow
+          try:
+            req=urllib.request.Request('https://duckduckgo.com/duckchat/v1/status',headers={'User-Agent':'Mozilla/5.0','x-vqd-accept':'1'})
+            with urllib.request.urlopen(req,timeout=30) as r:
+              vqd=r.headers.get('x-vqd-4') or r.headers.get('x-vqd-hash-1')
+              print('RESULT ddg-status',r.status,'vqd',bool(vqd),r.read()[:300])
+            if vqd:
+              post('ddg','https://duckduckgo.com/duckchat/v1/chat',{'model':'gpt-4o-mini','messages':[{'role':'user','content':q}]},{'x-vqd-4':vqd})
+          except Exception as e: print('RESULT ddg ERR',e)
           PY
