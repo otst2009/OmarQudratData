@@ -1,0 +1,99 @@
+name: Clean banks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/clean-banks.yml']
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean banks.json and hints
+        run: |
+          python3 - <<'PY'
+          import json,re,collections,datetime
+          d=json.load(open('banks.json',encoding='utf-8'))
+          qs=d.get('questions',[])
+          print('BEFORE',len(qs))
+          def fix(s):
+            if not isinstance(s,str): return ''
+            orig=s
+            if any(x in s for x in ['Ã','Ø','Ù','â€']):
+              try: s=s.encode('latin1').decode('utf-8')
+              except Exception: s=orig
+            s=s.replace('\ufffd','').replace('\u00a0',' ')
+            s=re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',s)
+            s=re.sub(r'\s+',' ',s).strip()
+            s=re.sub(r'\s+([،؛؟!.])',r'\1',s)
+            s=re.sub(r'([،؛])(\S)',r'\1 \2',s)
+            return s
+          def broken(s):
+            if len(s)<3: return True
+            if '\ufffd' in s: return True
+            letters=sum(c.isalpha() for c in s)
+            if letters==0 and not any(c.isdigit() for c in s): return True
+            if len(s)>20 and letters/len(s)<0.25: return True
+            if re.search(r'(.)\1{7,}',s): return True
+            return False
+          def hint(q):
+            text=q['text']; skill=(q.get('skill') or '')+' '+(q.get('bank') or '')
+            nums=re.findall(r'[0-9٠-٩]+(?:[.,/][0-9٠-٩]+)?%?',text)
+            n=(' بالأرقام الواردة: '+'، '.join(nums[:4])) if nums else ''
+            t=text
+            if 'تناظر' in skill or ':' in t and 'لفظي' in skill: return 'حدّد العلاقة الدقيقة بين الكلمتين الأوليين (نوع، وظيفة، جزء/كل، سبب/نتيجة) ثم طبّق العلاقة نفسها وباتجاهها على الخيارات واستبعد ما يعكسها.'
+            if 'إكمال' in skill: return 'اقرأ الجملة كاملة وحدّد المعنى الناقص من السياق قبل الخيارات، ثم جرّب كل خيار في الفراغ واستبعد ما يكسر الترابط أو يغيّر اتجاه المعنى.'
+            if 'استيعاب' in skill or 'مقروء' in skill: return 'ارجع إلى موضع المعلومة في النص نفسه ولا تعتمد على معرفتك الخارجية؛ قارن صياغة كل خيار بما قاله النص حرفيًا في المعنى.'
+            if 'خطأ' in skill or 'سياقي' in skill: return 'ابحث عن الكلمة التي تناقض سياق الجملة أو تفسد معناها، وجرّب استبدالها بمعنى مناسب؛ الكلمة الخاطئة هي التي يصحّ المعنى عند تغييرها.'
+            if 'مفردات' in skill or 'معنى' in skill: return 'ضع الكلمة في سياقها إن وُجد، وقارن دلالتها الدقيقة بالخيارات؛ استبعد المرادف العام إذا اختلف المعنى المقصود هنا.'
+            if 'نسبة' in skill or '%' in t or '٪' in t: return 'حوّل النسبة المئوية إلى كسر مقامه 100 ثم طبّقها على العدد الأساسي في السؤال'+n+'، وانتبه: الزيادة تُضاف إلى الأصل والنقصان يُطرح منه.'
+            if 'تناسب' in skill or 'نسبة' in skill: return 'رتّب الكميات المتناظرة في طرفين متقابلين قبل الحساب'+n+'، ثم اضرب تبادليًا وتحقق أن وحدة كل طرف تطابق الطرف الآخر.'
+            if 'هندسة' in skill or 'زاوية' in skill or 'مثلث' in t or 'دائرة' in t: return 'ارسم الشكل وسمِّ المعطيات عليه'+n+'، ثم اختر القانون المناسب (مجموع زوايا المثلث 180°، أو فيثاغورس للمثلث القائم، أو محيط/مساحة الدائرة) قبل التعويض.'
+            if 'جبر' in skill or 'معادلة' in skill or '=' in t: return 'اعزل المجهول بنقل الحدود بعكس العملية خطوة واحدة في كل مرة'+n+'، ثم عوّض بالناتج في المعادلة الأصلية للتحقق قبل اختيار الخيار.'
+            if 'كسر' in skill or '/' in t: return 'وحّد المقامات قبل الجمع أو الطرح'+n+'، واختصر الكسر قبل الضرب، وتذكّر أن القسمة على كسر هي الضرب في مقلوبه.'
+            if 'متوسط' in skill: return 'المتوسط = مجموع القيم ÷ عددها'+n+'؛ إذا أُضيفت قيمة جديدة فأعد حساب المجموع والعدد معًا ولا تضفها إلى المتوسط مباشرة.'
+            if 'احتمال' in skill or 'عد' in skill: return 'احسب عدد الحالات المطلوبة وعدد الحالات الكلية منفصلين'+n+'، ثم الاحتمال = المطلوبة ÷ الكلية، وانتبه هل السحب بإرجاع أم دون إرجاع.'
+            if 'سرعة' in skill or 'زمن' in skill or 'مسافة' in skill: return 'استخدم العلاقة: المسافة = السرعة × الزمن'+n+'، ووحّد الوحدات أولًا (ساعة/دقيقة، كم/م) ثم عوّض بالمجهول المطلوب فقط.'
+            if nums: return 'استخرج المعطيات'+n+' وحدّد المطلوب بدقة، ثم اختر العملية التي تربطهما (جمع/طرح/ضرب/قسمة) وتحقّق بتقدير حجم الناتج قبل مطابقة الخيارات.'
+            return 'حدّد المطلوب من نص السؤال أولًا، ثم قارن كل خيار بالمعطيات الواردة فيه واستبعد الخيارات التي تناقض أي معطى، ولا تختر بناءً على أول خيار يبدو مألوفًا.'
+          out=[]; seen=set(); removed=collections.Counter(); repaired=0; hints=0
+          for q in qs:
+            if not isinstance(q,dict): removed['not-object']+=1; continue
+            q=dict(q)
+            for k in ['text','explanation','hint','skill','bank']:
+              v=fix(q.get(k,''))
+              if v!=q.get(k,''): repaired+=1
+              q[k]=v
+            opts=q.get('options')
+            if not isinstance(opts,list) or len(opts)!=4: removed['options-not-4']+=1; continue
+            opts=[fix(o) for o in opts]; q['options']=opts
+            if broken(q['text']) or len(q['text'])<8: removed['broken-text']+=1; continue
+            if any(broken(o) for o in opts): removed['broken-option']+=1; continue
+            if len(set(opts))!=4: removed['duplicate-options']+=1; continue
+            if q.get('answer') not in [0,1,2,3]: removed['bad-answer']+=1; continue
+            if len(q['explanation'])<10: removed['no-explanation']+=1; continue
+            key=re.sub(r'\s+','',q['text'])
+            if key in seen: removed['duplicate-question']+=1; continue
+            seen.add(key)
+            h=hint(q)
+            if q.get('hint')!=h: hints+=1
+            q['hint']=h
+            out.append(q)
+          d['questions']=out
+          d['version']=str(d.get('version',''))+'-cleaned'
+          d['updatedAt']=datetime.datetime.now(datetime.timezone.utc).isoformat()
+          json.dump(d,open('banks.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
+          print('AFTER',len(out))
+          print('REMOVED',dict(removed),'total',sum(removed.values()))
+          print('REPAIRED_FIELDS',repaired,'HINTS_SET',hints)
+          print('GENERIC_HINT_LEFT',sum(1 for q in out if 'فكر خطوة' in q['hint']))
+          for q in out[:3]: print('SAMPLE',q['text'][:80],'|HINT|',q['hint'][:120])
+          PY
+      - name: Commit cleaned banks
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add banks.json
+          git diff --cached --quiet || git commit -m 'Clean OCR questions and specific hints'
+          git push
