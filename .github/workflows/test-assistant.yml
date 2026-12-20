@@ -13,7 +13,7 @@ jobs:
           import json,urllib.request
           q='إذا كان س+ص=12 وس×ص=35 فما س²+ص²؟ أجب باختصار مع شرح قصير'
           def post(name,url,payload,headers=None):
-            h={'Content-Type':'application/json','User-Agent':'Mozilla/5.0'}
+            h={'Content-Type':'application/json','User-Agent':'Mozilla/5.0','Authorization':'Bearer unused'}
             if headers: h.update(headers)
             req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers=h)
             try:
