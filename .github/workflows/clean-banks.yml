@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Clean banks.json and hints
         run: |
-          python3 - <<'PY'
+          git show 6918420:banks.json > banks.json; python3 - <<'PY'
           import json,re,collections,datetime
           d=json.load(open('banks.json',encoding='utf-8'))
           qs=d.get('questions',[])
@@ -30,7 +30,7 @@ jobs:
             s=re.sub(r'([،؛])(\S)',r'\1 \2',s)
             return s
           def broken(s):
-            if len(s)<3: return True
+            if len(s)<1: return True
             if '\ufffd' in s: return True
             letters=sum(c.isalpha() for c in s)
             if letters==0 and not any(c.isdigit() for c in s): return True
