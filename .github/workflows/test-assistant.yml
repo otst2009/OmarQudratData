@@ -25,8 +25,8 @@ jobs:
               print('RESULT',name,'ERR',e,b)
           for m in ['default','gpt-oss:20b','llama-3.1-8b','deepseek-r1']:
             post('llm7-noauth-'+m,'https://api.llm7.io/v1/chat/completions',{'model':m,'messages':[{'role':'user','content':q}]})
-          post('airforce','https://api.airforce/v1/chat/completions',{'model':'gpt-4o-mini','messages':[{'role':'user','content':q}]})
-          post('airforce-llama','https://api.airforce/v1/chat/completions',{'model':'llama-3.1-8b','messages':[{'role':'user','content':q}]})
+          post('airforce','https://api.airforce/v1/chat/completions',{'model':'gpt-oss-20b','messages':[{'role':'user','content':q}]})
+          post('airforce-llama','https://api.airforce/v1/chat/completions',{'model':'codestral-latest','messages':[{'role':'user','content':q}]})
           # DuckDuckGo AI chat anonymous token flow
           try:
             req=urllib.request.Request('https://duckduckgo.com/duckchat/v1/status',headers={'User-Agent':'Mozilla/5.0','x-vqd-accept':'1'})
